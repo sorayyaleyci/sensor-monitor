@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: sensor-postgres
+    environment:
+      POSTGRES_DB: sensor_db
+      POSTGRES_USER: sensor_user
+      POSTGRES_PASSWORD: sensor_pass123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - sensor-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sensor_user -d sensor_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sensor-monitor-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sensor_db
+      SPRING_DATASOURCE_USERNAME: sensor_user
+      SPRING_DATASOURCE_PASSWORD: sensor_pass123
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sensor-network
+
+volumes:
+  postgres_data:
+
+networks:
+  sensor-network:
+    driver: bridge
